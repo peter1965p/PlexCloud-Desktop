@@ -58,6 +58,22 @@ pub struct Progress {
     pub total: AtomicU64,
 }
 
+const RETRIES: u32 = 5;
+
+/// Wartezeit vor einem neuen Versuch (1, 2, 4, 8, 16 s). Nur bei der Gateway-Drossel: Die Anfrage hat den
+/// Server dann nie erreicht. Eigene Grenzen des Servers (stündlich, mit deutschem Text) werden gemeldet.
+fn retry_delay(status: u16, body: &str, tries: u32) -> Option<std::time::Duration> {
+    let j: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+    let gateway = j.get("message").and_then(|v| v.as_str()) == Some("Too Many Requests");
+    (status == 429 && gateway && tries < RETRIES).then(|| std::time::Duration::from_secs(1 << tries))
+}
+
+/// Bis zu einer Sekunde Versatz, damit parallele Übertragungen nicht gleichzeitig wiederkommen
+fn jitter() -> std::time::Duration {
+    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+    std::time::Duration::from_millis(u64::from(n / 1000 % 1000))
+}
+
 pub struct Api {
     pub auth: Arc<Auth>,
     http: reqwest::Client,
@@ -82,8 +98,10 @@ impl Api {
     }
 
     async fn call(&self, method: reqwest::Method, path: &str, query: &[(&str, &str)], body: Option<serde_json::Value>) -> anyhow::Result<serde_json::Value> {
-        for attempt in 0..2 {
-            let token = self.auth.id_token(attempt == 1).await?;
+        let mut refresh = false;
+        let mut throttled = 0u32;
+        loop {
+            let token = self.auth.id_token(refresh).await?;
             let url = format!("{API_BASE}{}{path}", if path.starts_with("/api/") { "" } else { "/api/plexcloud" });
             let mut r = self.http.request(method.clone(), &url).query(query).bearer_auth(&token).header("User-Agent", &self.ua).header("Accept", "application/json");
             if let Some(b) = &body {
@@ -92,7 +110,14 @@ impl Api {
             let res = r.send().await?;
             let status = res.status().as_u16();
             let text = res.text().await.unwrap_or_default();
-            if status == 401 && attempt == 0 {
+            if status == 401 && !refresh {
+                refresh = true;
+                continue;
+            }
+            // Vom API-Gateway gedrosselt: kurz warten und selbst neu versuchen
+            if let Some(wait) = retry_delay(status, &text, throttled) {
+                throttled += 1;
+                tokio::time::sleep(wait + jitter()).await;
                 continue;
             }
             if status >= 400 {
@@ -108,7 +133,6 @@ impl Api {
             }
             return Ok(if text.trim().is_empty() { serde_json::Value::Null } else { serde_json::from_str(&text)? });
         }
-        unreachable!()
     }
 
     pub async fn listing(&self, folder: &str) -> anyhow::Result<(Vec<RemoteItem>, Usage)> {
@@ -253,4 +277,23 @@ impl Api {
 
 fn enc(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn gateway_drossel_wird_wiederholt() {
+        let b = r#"{"message":"Too Many Requests"}"#;
+        assert_eq!(retry_delay(429, b, 0).map(|d| d.as_secs()), Some(1));
+        assert_eq!(retry_delay(429, b, 4).map(|d| d.as_secs()), Some(16));
+        assert!(retry_delay(429, b, RETRIES).is_none());
+    }
+
+    #[test]
+    fn andere_fehler_nicht() {
+        assert!(retry_delay(429, r#"{"message":"Sehr viele Uploads in kurzer Zeit."}"#, 0).is_none());
+        assert!(retry_delay(500, r#"{"message":"Too Many Requests"}"#, 0).is_none());
+    }
 }

@@ -2,6 +2,10 @@
 
 Alle Versionen von PlexCloud Desktop (Linux und Windows).
 
+## [0.2.1] - 2026-11-29
+
+- Bei sehr vielen Dateien: Bremst der Server kurz („Too Many Requests“), wartet PlexCloud und versucht es selbst erneut, statt ein Problem beim Abgleich zu melden
+
 ## [0.2.0] - 2026-11-17
 
 - Neu: PlexCloud für Windows 10/11 (Beta). Bilder, Videos und Dokumente landen in den echten Windows-Ordnern, auch wenn diese verschoben wurden (z. B. auf D:\). Installer ohne Adminrechte, Autostart mit Windows, Selbst-Update wie unter Linux
