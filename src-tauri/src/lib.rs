@@ -262,6 +262,15 @@ async fn apply_update(handle: &AppHandle, http: &reqwest::Client, u: &UpdateInfo
     update::restart(&exe, hidden)
 }
 
+/// „Nach Updates suchen“ in den Einstellungen: gibt die neue Version zurück, falls es eine gibt
+#[tauri::command]
+async fn check_update(app: State<'_, App>) -> Result<Option<String>, String> {
+    let u = update::check(&app.http).await.map_err(err)?;
+    let version = u.as_ref().map(|u| u.version.clone());
+    *app.update.lock().await = u;
+    Ok(version)
+}
+
 #[tauri::command]
 async fn install_update(handle: AppHandle, app: State<'_, App>) -> Result<(), String> {
     let u = app.update.lock().await.clone().ok_or("Kein Update vorhanden")?;
@@ -314,7 +323,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_opener::init())
         .manage(App { engine: engine.clone(), http: http.clone(), trigger: trigger.clone(), update: tokio::sync::Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, install_update])
+        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, check_update, install_update])
         .setup(move |app| {
             // erster Start: Einstellungen anlegen und Autostart einrichten
             if !config::dir().join("config.json").exists() {
@@ -374,7 +383,15 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
-                    let u = update::check(&http).await;
+                    // Fehler beim Nachsehen (offline, GitHub-Grenze): bekannten Stand behalten, später wieder
+                    let u = match update::check(&http).await {
+                        Ok(u) => u,
+                        Err(e) => {
+                            eprintln!("Update-Prüfung fehlgeschlagen: {e}");
+                            tokio::time::sleep(Duration::from_secs(900)).await;
+                            continue;
+                        }
+                    };
                     {
                         let st: State<App> = handle.state();
                         *st.update.lock().await = u.clone();
@@ -385,7 +402,7 @@ pub fn run() {
                             eprintln!("Update fehlgeschlagen: {e}");
                         }
                     }
-                    tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+                    tokio::time::sleep(Duration::from_secs(3600)).await;
                 }
             });
             Ok(())

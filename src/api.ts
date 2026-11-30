@@ -27,6 +27,7 @@ export const api = {
   saveSettings: (s: { upload_limit: number; excludes: string[]; autostart: boolean; auto_update: boolean }) => invoke<void>("save_settings", { s }),
   setMapping: (remote: string, local: string, enabled: boolean) => invoke<void>("set_mapping", { remote, local, enabled }),
   removeMapping: (remote: string) => invoke<void>("remove_mapping", { remote }),
+  checkUpdate: () => invoke<string | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   open: (path: string) => openPath(path),
   web: (url: string) => openUrl(url),

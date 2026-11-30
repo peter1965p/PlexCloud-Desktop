@@ -40,11 +40,11 @@ pub fn can_replace(exe: &Path) -> bool {
     exe.starts_with(&home) && exe.parent().map(|d| std::fs::metadata(d).map(|m| !m.permissions().readonly()).unwrap_or(false)).unwrap_or(false) && !exe.components().any(|c| c.as_os_str() == "target")
 }
 
-pub async fn check(http: &reqwest::Client) -> Option<UpdateInfo> {
-    let j: serde_json::Value = http.get(format!("https://api.github.com/repos/{REPO}/releases/latest")).header("User-Agent", "PlexCloud-Linux").send().await.ok()?.json().await.ok()?;
-    let tag = j["tag_name"].as_str()?.trim_start_matches('v').to_string();
+pub async fn check(http: &reqwest::Client) -> anyhow::Result<Option<UpdateInfo>> {
+    let j: serde_json::Value = http.get(format!("https://api.github.com/repos/{REPO}/releases/latest")).header("User-Agent", "PlexCloud-Linux").send().await?.error_for_status()?.json().await?;
+    let tag = j["tag_name"].as_str().ok_or_else(|| anyhow::anyhow!("Release ohne Version"))?.trim_start_matches('v').to_string();
     if !newer(&tag, env!("CARGO_PKG_VERSION")) {
-        return None;
+        return Ok(None);
     }
     let assets = j["assets"].as_array().cloned().unwrap_or_default();
     let find = |suffix: &str| assets.iter().find(|a| a["name"].as_str().map(|n| n.ends_with(suffix)).unwrap_or(false)).and_then(|a| a["browser_download_url"].as_str()).map(String::from);
@@ -53,15 +53,15 @@ pub async fn check(http: &reqwest::Client) -> Option<UpdateInfo> {
     let checksum = find(&format!("{ASSET}.sha256"));
     // Windows-Paket wird nach dem Linux-Release gebaut: bis es da ist, gilt das Update als noch nicht erschienen
     if tarball.is_none() || checksum.is_none() {
-        return None;
+        return Ok(None);
     }
-    Some(UpdateInfo {
+    Ok(Some(UpdateInfo {
         url: j["html_url"].as_str().unwrap_or("").to_string(),
         self_update: exe.as_deref().map(can_replace).unwrap_or(false),
         tarball,
         checksum,
         version: tag,
-    })
+    }))
 }
 
 /// Paket laden, prüfen, Programm ersetzen. Danach muss neu gestartet werden.

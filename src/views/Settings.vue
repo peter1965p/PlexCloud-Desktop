@@ -13,6 +13,31 @@ const excludes = ref(c.excludes.join(", "));
 const autostart = ref(c.autostart);
 const autoUpdate = ref(c.auto_update);
 const msg = ref("");
+const checking = ref(false);
+const checked = ref("");
+
+async function checkUpdate() {
+  checking.value = true;
+  checked.value = "";
+  try {
+    const v = await api.checkUpdate();
+    checked.value = v ? `Version ${v} ist da.` : "Du bist auf dem neuesten Stand.";
+    emit("changed");
+  } catch {
+    checked.value = "Prüfen gerade nicht möglich.";
+  } finally {
+    checking.value = false;
+  }
+}
+
+async function install() {
+  checked.value = "Wird eingespielt, PlexCloud startet gleich neu …";
+  try {
+    await api.installUpdate();
+  } catch (e) {
+    checked.value = String(e);
+  }
+}
 
 watch(() => props.view.config.accent, (a) => (hex.value = a));
 
@@ -115,6 +140,11 @@ async function logout() {
       <div class="opt">
         <div style="flex: 1"><div>Version</div><a class="small" @click="api.web('https://github.com/peter1965p/PlexCloud-Desktop')">github.com/peter1965p/PlexCloud-Desktop</a></div>
         <span class="mono">{{ view.version }}</span>
+      </div>
+      <div class="opt">
+        <div style="flex: 1" class="small muted" role="status">{{ checked }}</div>
+        <button v-if="view.update?.self_update" class="btn" @click="install">Jetzt aktualisieren</button>
+        <button v-else class="btn" :disabled="checking" @click="checkUpdate">{{ checking ? "Suche …" : "Nach Updates suchen" }}</button>
       </div>
     </section>
   </div>

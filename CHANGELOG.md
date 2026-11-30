@@ -2,6 +2,11 @@
 
 Alle Versionen von PlexCloud Desktop (Linux und Windows).
 
+## [0.2.2] - 2026-11-30
+
+- Neu: Knopf „Nach Updates suchen“ in den Einstellungen
+- Neue Versionen werden jetzt stündlich gesucht (vorher alle 6 Stunden); nach einem Fehlversuch schon nach 15 Minuten wieder
+
 ## [0.2.1] - 2026-11-29
 
 - Bei sehr vielen Dateien: Bremst der Server kurz („Too Many Requests“), wartet PlexCloud und versucht es selbst erneut, statt ein Problem beim Abgleich zu melden
