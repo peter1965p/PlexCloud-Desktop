@@ -1,6 +1,6 @@
 [package]
 name = "plexcloud-desktop"
-version = "0.2.1"
+version = "0.2.2"
 description = "PlexCloud für Linux: Cloud-Ordner in den echten Systemordnern"
 authors = ["Peter Päffgen"]
 license = "MIT"
