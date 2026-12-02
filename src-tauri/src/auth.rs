@@ -9,6 +9,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 
+/// Schreibt Anmeldeereignisse (Erneuern, Abmelden, Fehler) in anmeldung.log, damit ein ungewolltes Abmelden nachvollziehbar ist.
+fn anmeldung_log(text: &str) {
+    use std::io::Write;
+    let datei = crate::config::dir().join("anmeldung.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&datei) {
+        let _ = writeln!(f, "{} {}", now(), text);
+    }
+}
+
 pub const COGNITO_DOMAIN: &str = "eu-central-1lm7sn6lvc.auth.eu-central-1.amazoncognito.com";
 pub const CLIENT_ID: &str = "1aa9chqqkgr9dp232cgpa4nanb";
 pub const PORT: u16 = 53682;
@@ -185,11 +194,14 @@ impl Auth {
         match self.token_request(&[("grant_type", "refresh_token"), ("client_id", CLIENT_ID), ("refresh_token", &cur.refresh_token)], Some(&cur.refresh_token)).await {
             Ok(t) => {
                 let id = t.id_token.clone();
+                anmeldung_log(&format!("erneuert, gültig bis {}", t.expires_at));
                 self.store(Some(t)).await?;
                 Ok(id)
             }
             Err(e) => {
+                anmeldung_log(&format!("Erneuern fehlgeschlagen: {e}"));
                 if e.to_string().contains("abgelaufen") {
+                    anmeldung_log("Anmeldung gelöscht (Cognito hat das Refresh-Token abgelehnt)");
                     self.store(None).await?;
                 }
                 Err(e)
@@ -198,6 +210,7 @@ impl Auth {
     }
 
     pub async fn logout(&self) -> anyhow::Result<()> {
+        anmeldung_log("Abmelden durch den Benutzer");
         if let Some(t) = self.tokens.lock().await.clone() {
             let _ = self.http.post(format!("https://{COGNITO_DOMAIN}/oauth2/revoke")).form(&[("token", t.refresh_token.as_str()), ("client_id", CLIENT_ID)]).send().await;
         }

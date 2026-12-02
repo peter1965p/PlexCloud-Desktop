@@ -2,6 +2,10 @@
 
 Alle Versionen von PlexCloud Desktop (Linux und Windows).
 
+## [0.2.3] - 2026-12-02
+
+- Anmeldeprotokoll: Jedes Erneuern der Anmeldung, jeder Fehler und jedes Abmelden wird mit Zeit in `anmeldung.log` (im Einstellungsordner) festgehalten, damit ein ungewolltes Abmelden nachvollziehbar ist
+
 ## [0.2.2] - 2026-11-30
 
 - Neu: Knopf „Nach Updates suchen“ in den Einstellungen
