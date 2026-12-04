@@ -2,9 +2,13 @@
 
 Alle Versionen von PlexCloud Desktop (Linux und Windows).
 
+## [0.3.1] - 2026-12-04
+
+- Neu: **Handy verbinden** im Tresor. Der Rechner zeigt 60 Sekunden lang einen QR-Code, die Android-App scannt ihn
+
 ## [0.3.0] - 2026-12-04
 
-- Neu: **Tresor** (noch nicht extern geprüft). Ein eigener Bereich mit Ende-zu-Ende-Verschlüsselung: Inhalte und Namen werden auf diesem Rechner verschlüsselt, mit Wiederherstellungsschlüssel. Dateien hinzufügen, speichern, Ordner anlegen, in den Papierkorb legen
+- Neu: **Tresor**. Ein eigener Bereich mit Ende-zu-Ende-Verschlüsselung: Inhalte und Namen werden auf diesem Rechner verschlüsselt, mit Wiederherstellungsschlüssel. Dateien hinzufügen, speichern, Ordner anlegen, in den Papierkorb legen
 - Der Tresor gehört nicht zum automatischen Abgleich. Sind Kennwort und Wiederherstellungsschlüssel verloren, kann niemand die Daten zurückholen
 
 ## [0.2.3] - 2026-12-02

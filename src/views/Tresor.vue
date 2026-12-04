@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 
@@ -16,6 +16,16 @@ const recovery = ref("");
 const noted = ref(false);
 const newFolder = ref("");
 const confirmTrash = ref("");
+const pairing = ref(false);
+const qr = ref("");
+let qrTimer = 0;
+function closeQr() { window.clearTimeout(qrTimer); qr.value = ""; pairing.value = false; }
+const showQr = () => run("QR-Code wird erzeugt …", async () => {
+  const svg = await invoke<string>("vault_qr");
+  pairing.value = true;
+  qr.value = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  qrTimer = window.setTimeout(closeQr, 60_000);
+});
 
 async function run(label: string, f: () => Promise<unknown>) {
   if (busy.value) return;
@@ -38,7 +48,7 @@ const unlock = () => run("Wird entsperrt …", async () => {
   password.value = "";
   await load("");
 });
-const lock = () => run("", async () => { await invoke("vault_lock"); await load(""); });
+const lock = () => run("", async () => { closeQr(); await invoke("vault_lock"); await load(""); });
 const add = () => run("Verschlüsseln und Hochladen …", async () => {
   const paths = await open({ multiple: true, title: "Dateien in den Tresor legen" });
   if (!paths) return;
@@ -64,10 +74,11 @@ const trash = (e: Entry) => run("In den Papierkorb …", async () => {
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`);
 
 onMounted(() => go(""));
+onUnmounted(closeQr);
 </script>
 
 <template>
-  <h2>Tresor <span class="muted small">noch nicht extern geprüft</span></h2>
+  <h2>Tresor</h2>
   <p v-if="error" class="bad" role="alert">{{ error }}</p>
   <p v-if="busy" class="muted">{{ busy }}</p>
   <p v-if="note" class="muted">{{ note }}</p>
@@ -96,8 +107,14 @@ onMounted(() => go(""));
         <a @click="go('')">Tresor</a><span v-if="list.path.length" class="muted">/ {{ list.path.join(" / ") }}</span>
         <a v-if="list.parent" @click="go(list.parent)">← zurück</a>
         <span style="flex: 1" />
+        <button class="btn ghost" @click="showQr">Handy verbinden</button>
         <button class="btn ghost" @click="lock">Sperren</button>
         <button class="btn" :disabled="!!busy" @click="add">Dateien hinzufügen</button>
+      </div>
+      <div v-if="pairing" class="card box">
+        <img :src="qr" alt="QR-Code zum Verbinden" width="280" height="280" />
+        <p>Am Handy: Tresor öffnen → „QR-Code vom Rechner scannen“. Der Code ist dein Tresorschlüssel, also nicht fotografieren oder teilen. Er verschwindet nach 60 Sekunden.</p>
+        <button class="btn ghost" @click="closeQr">Schließen</button>
       </div>
       <form class="row" @submit.prevent="mkdir">
         <input v-model="newFolder" class="field" placeholder="Neuer Ordner" />

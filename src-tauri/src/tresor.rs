@@ -200,6 +200,11 @@ impl Vault {
         Ok(())
     }
 
+    /// Inhalt des QR-Codes, mit dem ein Handy den Tresor übernimmt. Enthält den Tresorschlüssel selbst!
+    pub fn pairing_code(&self) -> Zeroizing<String> {
+        Zeroizing::new(format!("PXT1:{}:{}", B64.encode(self.id), B64.encode(self.key.as_slice())))
+    }
+
     fn subkey(&self, label: &str) -> Key {
         let mut out: Key = Zeroizing::new([0; 32]);
         Hkdf::<Sha256>::new(Some(&self.id), self.key.as_slice()).expand(label.as_bytes(), out.as_mut()).expect("32 Bytes sind immer zulässig");
@@ -391,6 +396,16 @@ mod tests {
             assert!(v.encrypt_name(bad).is_err(), "{bad}");
         }
         assert!(vault().decrypt_name(&v.encrypt_name("a").unwrap()).is_err());
+    }
+
+    #[test]
+    fn pairing_code_carries_id_and_key() {
+        let v = vault();
+        let code = v.pairing_code();
+        let parts: Vec<&str> = code.split(':').collect();
+        assert_eq!(parts[0], "PXT1");
+        assert_eq!(B64.decode(parts[1]).unwrap(), v.id);
+        assert_eq!(B64.decode(parts[2]).unwrap(), v.key.as_slice());
     }
 
     #[test]

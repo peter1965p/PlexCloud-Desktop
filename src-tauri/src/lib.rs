@@ -330,7 +330,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(App { engine: engine.clone(), http: http.clone(), trigger: trigger.clone(), update: tokio::sync::Mutex::new(None), vault: tokio::sync::Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, check_update, install_update, tresor_app::vault_list, tresor_app::vault_create, tresor_app::vault_unlock, tresor_app::vault_lock, tresor_app::vault_add, tresor_app::vault_get, tresor_app::vault_mkdir, tresor_app::vault_trash])
+        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, check_update, install_update, tresor_app::vault_list, tresor_app::vault_create, tresor_app::vault_unlock, tresor_app::vault_lock, tresor_app::vault_add, tresor_app::vault_get, tresor_app::vault_mkdir, tresor_app::vault_trash, tresor_app::vault_qr])
         .setup(move |app| {
             // erster Start: Einstellungen anlegen und Autostart einrichten
             if !config::dir().join("config.json").exists() {

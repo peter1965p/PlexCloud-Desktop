@@ -100,6 +100,15 @@ pub async fn vault_unlock(app: State<'_, App>, secret: String) -> Result<(), Str
     Ok(())
 }
 
+/// QR-Code für ein neues Handy. Nur bei entsperrtem Tresor.
+#[tauri::command]
+pub async fn vault_qr(app: State<'_, App>) -> Result<String, String> {
+    let guard = app.vault.lock().await;
+    let vault = guard.as_ref().ok_or_else(locked)?;
+    let code = qrcode::QrCode::new(vault.pairing_code().as_bytes()).map_err(err)?;
+    Ok(code.render::<qrcode::render::svg::Color>().min_dimensions(280, 280).build())
+}
+
 #[tauri::command]
 pub async fn vault_lock(app: State<'_, App>) -> Result<(), String> {
     *app.vault.lock().await = None;
