@@ -5,9 +5,10 @@ import Login from "./views/Login.vue";
 import Overview from "./views/Overview.vue";
 import Mappings from "./views/Mappings.vue";
 import Settings from "./views/Settings.vue";
+import Tresor from "./views/Tresor.vue";
 
 const view = ref<View | null>(null);
-const tab = ref<"overview" | "mappings" | "settings">("overview");
+const tab = ref<"overview" | "mappings" | "vault" | "settings">("overview");
 let timer: number | undefined;
 const updating = ref(false);
 async function doUpdate() {
@@ -53,6 +54,9 @@ const usage = computed(() => view.value?.status.usage);
       <button class="navlink" :class="{ on: tab === 'mappings' }" @click="tab = 'mappings'">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z" /></svg>Ordner-Zuordnung
       </button>
+      <button class="navlink" :class="{ on: tab === 'vault' }" @click="tab = 'vault'">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Tresor
+      </button>
       <button class="navlink" :class="{ on: tab === 'settings' }" @click="tab = 'settings'">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>Einstellungen
       </button>
@@ -79,6 +83,7 @@ const usage = computed(() => view.value?.status.usage);
       </div>
       <Overview v-if="tab === 'overview'" :view="view" @changed="refresh" @goto="tab = $event" />
       <Mappings v-else-if="tab === 'mappings'" :view="view" @changed="refresh" />
+      <Tresor v-else-if="tab === 'vault'" />
       <Settings v-else :view="view" @changed="refresh" />
     </main>
   </div>

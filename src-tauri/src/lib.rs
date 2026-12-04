@@ -6,6 +6,9 @@ mod config;
 mod engine;
 mod plan;
 mod tray;
+#[allow(dead_code)] // Kennwortwechsel und Größenrechnung noch ohne Oberfläche
+mod tresor;
+mod tresor_app;
 mod update;
 
 use config::{Config, Mapping};
@@ -26,6 +29,8 @@ pub struct App {
     http: reqwest::Client,
     trigger: mpsc::Sender<()>,
     update: tokio::sync::Mutex<Option<UpdateInfo>>,
+    /// entsperrter Tresor: nur im Speicher, beim Beenden und Abmelden weg
+    vault: tokio::sync::Mutex<Option<tresor::Vault>>,
 }
 
 use update::UpdateInfo;
@@ -74,6 +79,7 @@ async fn login(handle: AppHandle, app: State<'_, App>, provider: String) -> Resu
 
 #[tauri::command]
 async fn logout(handle: AppHandle, app: State<'_, App>) -> Result<(), String> {
+    *app.vault.lock().await = None;
     app.engine.api.auth.logout().await.map_err(err)?;
     tray::refresh(&handle);
     Ok(())
@@ -322,8 +328,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_opener::init())
-        .manage(App { engine: engine.clone(), http: http.clone(), trigger: trigger.clone(), update: tokio::sync::Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, check_update, install_update])
+        .plugin(tauri_plugin_dialog::init())
+        .manage(App { engine: engine.clone(), http: http.clone(), trigger: trigger.clone(), update: tokio::sync::Mutex::new(None), vault: tokio::sync::Mutex::new(None) })
+        .invoke_handler(tauri::generate_handler![view, login, logout, sync_now, set_paused, approve, allow_deletes, set_accent, save_settings, set_mapping, remove_mapping, check_update, install_update, tresor_app::vault_list, tresor_app::vault_create, tresor_app::vault_unlock, tresor_app::vault_lock, tresor_app::vault_add, tresor_app::vault_get, tresor_app::vault_mkdir, tresor_app::vault_trash])
         .setup(move |app| {
             // erster Start: Einstellungen anlegen und Autostart einrichten
             if !config::dir().join("config.json").exists() {

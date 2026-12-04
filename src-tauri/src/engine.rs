@@ -708,7 +708,7 @@ mod tests {
     use super::*;
 
     fn it(id: &str, kind: &str, name: &str, parent: &str, size: u64) -> RemoteItem {
-        RemoteItem { item_id: id.into(), kind: kind.into(), name: name.into(), parent_id: parent.into(), size, content_type: String::new(), updated_at: "t".into() }
+        RemoteItem { item_id: id.into(), kind: kind.into(), name: name.into(), parent_id: parent.into(), size, content_type: String::new(), updated_at: "t".into(), tresor: false, tresor_root: false }
     }
 
     #[test]

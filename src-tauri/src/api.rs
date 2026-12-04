@@ -24,6 +24,10 @@ pub struct RemoteItem {
     pub content_type: String,
     #[serde(default)]
     pub updated_at: String,
+    #[serde(default)]
+    pub tresor: bool,
+    #[serde(default)]
+    pub tresor_root: bool,
 }
 
 impl RemoteItem {
@@ -206,6 +210,55 @@ impl Api {
         }
         self.call(reqwest::Method::POST, &format!("/items/{}/complete", enc(&id)), &[], Some(serde_json::json!({}))).await?;
         Ok(replace.map(String::from).unwrap_or(id))
+    }
+
+    // ---- Tresor: hier geht nur Geheimtext über die Leitung ----
+
+    /// Baum mit Tresor-Inhalten (der normale Abgleich bekommt sie nie zu sehen)
+    pub async fn tree_with_vault(&self) -> anyhow::Result<Vec<RemoteItem>> {
+        let l: Listing = serde_json::from_value(self.call(reqwest::Method::GET, "/items", &[("ansicht", "baum"), ("tresor", "1")], None).await?)?;
+        Ok(l.items)
+    }
+
+    pub async fn keyfile(&self, root: &str) -> anyhow::Result<crate::tresor::KeyFile> {
+        let j = self.call(reqwest::Method::GET, &format!("/items/{}/tresor", enc(root)), &[], None).await?;
+        Ok(serde_json::from_value(j["keyfile"].clone())?)
+    }
+
+    pub async fn create_vault(&self, name: &str, keyfile: &crate::tresor::KeyFile) -> anyhow::Result<()> {
+        let body = serde_json::json!({ "name": name, "parentId": ROOT, "keyfile": keyfile });
+        self.call(reqwest::Method::POST, "/folders", &[], Some(body)).await.map(|_| ())
+    }
+
+    pub async fn create_vault_folder(&self, enc_name: &str, parent: &str) -> anyhow::Result<()> {
+        let body = serde_json::json!({ "name": enc_name, "parentId": parent, "tresor": true });
+        self.call(reqwest::Method::POST, "/folders", &[], Some(body)).await.map(|_| ())
+    }
+
+    /// `cipher` ist die bereits verschlüsselte Datei
+    pub async fn upload_vault(&self, cipher: &Path, enc_name: &str, parent: &str, replace: Option<&str>, prog: &Arc<Progress>) -> anyhow::Result<()> {
+        let size = tokio::fs::metadata(cipher).await?.len();
+        let ct = "application/octet-stream";
+        let body = match replace {
+            Some(id) => serde_json::json!({ "replaceId": id, "size": size, "contentType": ct, "tresor": true }),
+            None => serde_json::json!({ "name": enc_name, "size": size, "contentType": ct, "parentId": parent, "tresor": true }),
+        };
+        let start = self.call(reqwest::Method::POST, "/uploads", &[], Some(body)).await?;
+        let id = start["itemId"].as_str().ok_or_else(|| anyhow::anyhow!("Keine itemId"))?.to_string();
+        prog.total.store(size, Ordering::Relaxed);
+        if start["multipart"].as_bool() == Some(true) {
+            let part_size = start["partSize"].as_u64().unwrap_or(0).max(1);
+            for p in 1..=start["parts"].as_u64().unwrap_or(1) {
+                let j = self.call(reqwest::Method::POST, &format!("/items/{}/teile", enc(&id)), &[], Some(serde_json::json!({ "teile": [p] }))).await?;
+                let url = j["urls"][p.to_string()].as_str().ok_or_else(|| anyhow::anyhow!("Kein Link für Teil {p}"))?;
+                let off = (p - 1) * part_size;
+                self.put(url, cipher, off, part_size.min(size - off), None, 0, prog).await?;
+            }
+        } else {
+            let url = start["url"].as_str().ok_or_else(|| anyhow::anyhow!("Kein Upload-Link"))?;
+            self.put(url, cipher, 0, size, Some(ct), 0, prog).await?;
+        }
+        self.call(reqwest::Method::POST, &format!("/items/{}/complete", enc(&id)), &[], Some(serde_json::json!({}))).await.map(|_| ())
     }
 
     /// Ein Stück der Datei nach S3, gestreamt; bei Upload-Grenze gedrosselt

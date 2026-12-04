@@ -2,6 +2,11 @@
 
 Alle Versionen von PlexCloud Desktop (Linux und Windows).
 
+## [0.3.0] - 2026-12-04
+
+- Neu: **Tresor** (noch nicht extern geprüft). Ein eigener Bereich mit Ende-zu-Ende-Verschlüsselung: Inhalte und Namen werden auf diesem Rechner verschlüsselt, mit Wiederherstellungsschlüssel. Dateien hinzufügen, speichern, Ordner anlegen, in den Papierkorb legen
+- Der Tresor gehört nicht zum automatischen Abgleich. Sind Kennwort und Wiederherstellungsschlüssel verloren, kann niemand die Daten zurückholen
+
 ## [0.2.3] - 2026-12-02
 
 - Anmeldeprotokoll: Jedes Erneuern der Anmeldung, jeder Fehler und jedes Abmelden wird mit Zeit in `anmeldung.log` (im Einstellungsordner) festgehalten, damit ein ungewolltes Abmelden nachvollziehbar ist
